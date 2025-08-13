@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clickable Subtitles - Interactive Experience</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .container {
+            text-align: center;
+            max-width: 800px;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 2rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+            to { text-shadow: 2px 2px 20px rgba(255,255,255,0.5); }
+        }
+
+        .subtitle-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            padding: 10px;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .subtitle:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .subtitle.clicked {
+            animation: clickEffect 0.6s ease;
+        }
+
+        @keyframes clickEffect {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); background: rgba(255, 255, 255, 0.3); }
+            100% { transform: scale(1); }
+        }
+
+        .subtitle.rainbow {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #96ceb4, #feca57, #ff9ff3);
+            background-size: 300% 300%;
+            animation: rainbow 2s ease infinite;
+        }
+
+        @keyframes rainbow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .subtitle.bounce {
+            animation: bounce 0.8s ease;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-20px); }
+            60% { transform: translateY(-10px); }
+        }
+
+        .subtitle.spin {
+            animation: spin 1s ease;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .subtitle.shake {
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .subtitle.pulse {
+            animation: pulse 0.8s ease;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .effects-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .effects-panel h3 {
+            margin-bottom: 15px;
+            font-size: 1.2rem;
+        }
+
+        .effect-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .effect-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .effect-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .effect-btn.active {
+            background: rgba(255, 255, 255, 0.4);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .particle {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: particleFloat 2s ease-out forwards;
+        }
+
+        @keyframes particleFloat {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-100px) scale(0);
+            }
+        }
+
+        .stats {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 10px;
+            padding: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 0.9rem;
+        }
+
+        .stats h4 {
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .stats p {
+            margin: 5px 0;
+            color: #e0e0e0;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .subtitle {
+                font-size: 1.2rem;
+            }
+            
+            .effects-panel {
+                margin: 10px;
+            }
+            
+            .effect-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div class="stats">
+        <h4>📊 Stats</h4>
+        <p>Clicks: <span id="clickCount">0</span></p>
+        <p>Effects Used: <span id="effectCount">0</span></p>
+        <p>Favorite Effect: <span id="favoriteEffect">None</span></p>
+    </div>
+
+    <div class="container">
+        <h1>🎬 Clickable Subtitles</h1>
+        
+        <div class="subtitle-container">
+            <div class="subtitle" data-text="Welcome to the interactive subtitle experience!">
+                Welcome to the interactive subtitle experience!
+            </div>
+            
+            <div class="subtitle" data-text="Click on any subtitle to see amazing effects!">
+                Click on any subtitle to see amazing effects!
+            </div>
+            
+            <div class="subtitle" data-text="Each click creates a unique visual response!">
+                Each click creates a unique visual response!
+            </div>
+            
+            <div class="subtitle" data-text="Try different effects from the panel below!">
+                Try different effects from the panel below!
+            </div>
+            
+            <div class="subtitle" data-text="The possibilities are endless!">
+                The possibilities are endless!
+            </div>
+            
+            <div class="subtitle" data-text="Keep clicking to discover more surprises!">
+                Keep clicking to discover more surprises!
+            </div>
+            
+            <div class="subtitle" data-text="This is pure interactive magic!">
+                This is pure interactive magic!
+            </div>
+            
+            <div class="subtitle" data-text="Enjoy the colorful journey!">
+                Enjoy the colorful journey!
+            </div>
+        </div>
+
+        <div class="effects-panel">
+            <h3>🎨 Effect Controls</h3>
+            <div class="effect-buttons">
+                <button class="effect-btn" data-effect="rainbow">🌈 Rainbow</button>
+                <button class="effect-btn" data-effect="bounce">⚡ Bounce</button>
+                <button class="effect-btn" data-effect="spin">🌀 Spin</button>
+                <button class="effect-btn" data-effect="shake">🌪️ Shake</button>
+                <button class="effect-btn" data-effect="pulse">💓 Pulse</button>
+                <button class="effect-btn" data-effect="random">🎲 Random</button>
+                <button class="effect-btn" data-effect="clear">🗑️ Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let clickCount = 0;
+        let effectCount = 0;
+        let currentEffect = 'random';
+        let effectUsage = {};
+
+        // Initialize stats
+        function updateStats() {
+            document.getElementById('clickCount').textContent = clickCount;
+            document.getElementById('effectCount').textContent = effectCount;
+            
+            const favorite = Object.keys(effectUsage).reduce((a, b) => 
+                effectUsage[a] > effectUsage[b] ? a : b, 'None');
+            document.getElementById('favoriteEffect').textContent = favorite;
+        }
+
+        // Create particle effect
+        function createParticles(x, y) {
+            const particlesContainer = document.getElementById('particles');
+            const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57', '#ff9ff3'];
+            
+            for (let i = 0; i < 8; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = x + 'px';
+                particle.style.top = y + 'px';
+                particle.style.width = Math.random() * 6 + 4 + 'px';
+                particle.style.height = particle.style.width;
+                particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.left = (x + Math.random() * 40 - 20) + 'px';
+                particle.style.top = (y + Math.random() * 40 - 20) + 'px';
+                
+                particlesContainer.appendChild(particle);
+                
+                setTimeout(() => {
+                    particle.remove();
+                }, 2000);
+            }
+        }
+
+        // Apply effect to subtitle
+        function applyEffect(subtitle, effect) {
+            // Remove all effect classes
+            subtitle.classList.remove('rainbow', 'bounce', 'spin', 'shake', 'pulse');
+            
+            if (effect === 'clear') {
+                return;
+            }
+            
+            if (effect === 'random') {
+                const effects = ['rainbow', 'bounce', 'spin', 'shake', 'pulse'];
+                effect = effects[Math.floor(Math.random() * effects.length)];
+            }
+            
+            subtitle.classList.add(effect);
+            effectCount++;
+            effectUsage[effect] = (effectUsage[effect] || 0) + 1;
+            updateStats();
+        }
+
+        // Handle subtitle clicks
+        document.querySelectorAll('.subtitle').forEach(subtitle => {
+            subtitle.addEventListener('click', function(e) {
+                clickCount++;
+                updateStats();
+                
+                // Add click effect
+                this.classList.add('clicked');
+                setTimeout(() => this.classList.remove('clicked'), 600);
+                
+                // Create particles at click position
+                createParticles(e.clientX, e.clientY);
+                
+                // Apply current effect
+                applyEffect(this, currentEffect);
+                
+                // Add some fun text changes
+                const originalText = this.getAttribute('data-text');
+                const funTexts = [
+                    "✨ Clicked! ✨",
+                    "🎉 Amazing! 🎉",
+                    "🌟 Fantastic! 🌟",
+                    "💫 Wonderful! 💫",
+                    "🎊 Incredible! 🎊",
+                    "⭐ Spectacular! ⭐"
+                ];
+                
+                this.textContent = funTexts[Math.floor(Math.random() * funTexts.length)];
+                setTimeout(() => {
+                    this.textContent = originalText;
+                }, 1000);
+            });
+        });
+
+        // Handle effect button clicks
+        document.querySelectorAll('.effect-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                // Remove active class from all buttons
+                document.querySelectorAll('.effect-btn').forEach(b => b.classList.remove('active'));
+                
+                // Add active class to clicked button
+                this.classList.add('active');
+                
+                // Set current effect
+                currentEffect = this.getAttribute('data-effect');
+                
+                // Apply effect to all subtitles if not clear
+                if (currentEffect !== 'clear') {
+                    document.querySelectorAll('.subtitle').forEach(subtitle => {
+                        applyEffect(subtitle, currentEffect);
+                    });
+                } else {
+                    document.querySelectorAll('.subtitle').forEach(subtitle => {
+                        subtitle.classList.remove('rainbow', 'bounce', 'spin', 'shake', 'pulse');
+                    });
+                }
+            });
+        });
+
+        // Add some background animation
+        function createBackgroundStars() {
+            const stars = [];
+            for (let i = 0; i < 50; i++) {
+                const star = document.createElement('div');
+                star.style.position = 'fixed';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.width = '2px';
+                star.style.height = '2px';
+                star.style.background = 'white';
+                star.style.borderRadius = '50%';
+                star.style.opacity = Math.random() * 0.5 + 0.3;
+                star.style.animation = `twinkle ${Math.random() * 3 + 2}s ease-in-out infinite`;
+                document.body.appendChild(star);
+                stars.push(star);
+            }
+        }
+
+        // Add twinkle animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes twinkle {
+                0%, 100% { opacity: 0.3; }
+                50% { opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Initialize
+        createBackgroundStars();
+        updateStats();
+        
+        // Set random as default active effect
+        document.querySelector('[data-effect="random"]').classList.add('active');
+    </script>
+</body>
+</html>

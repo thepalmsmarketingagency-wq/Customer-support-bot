@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Geometry Laugh — Mini Geometry Dash Clone</title>
+  <style>
+    :root{--bg:#0f1724;--fg:#e6eef8;--accent:#ffb86b}
+    html,body{height:100%;margin:0;font-family:Inter, system-ui, Arial, sans-serif;background:var(--bg);color:var(--fg);display:flex;align-items:center;justify-content:center}
+    .wrap{width:100%;max-width:900px;padding:18px;box-sizing:border-box}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:14px;box-shadow:0 6px 30px rgba(2,6,23,0.6);}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:18px;margin:0}
+    .controls{font-size:13px;opacity:0.9}
+    canvas{display:block;width:100%;height:420px;background:linear-gradient(180deg,#09121a 0%, #07202d 100%);border-radius:8px;margin-top:12px}
+    .footer{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:10px}
+    .btn{background:var(--accent);border:none;padding:8px 12px;border-radius:8px;color:#0b0b0b;font-weight:600;cursor:pointer}
+    .small{font-size:13px;opacity:0.8}
+    /* mobile tweaks */
+    @media (max-width:560px){canvas{height:360px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div>
+          <h1>Geometry Laugh — Mini Geometry Dash Clone</h1>
+          <div class="small">Player: 😂 (laughing emoji) — Jump to avoid spikes</div>
+        </div>
+        <div class="controls small">Space / Click / Tap = Jump • R = Restart</div>
+      </header>
+
+      <canvas id="game" width="900" height="420"></canvas>
+
+      <div class="footer">
+        <div class="small">Tip: This is a minimal test / prototype. You can tweak physics values in the JS comments.</div>
+        <div>
+          <button id="restart" class="btn">Restart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+// Geometry Laugh — Minimal Geometry Dash style game
+// Single-file prototype meant to be opened in Cursor or any browser
+// Controls: Space / Click / Tap -> Jump. R -> Restart
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = canvas.width;
+let H = canvas.height;
+
+// Scale for high-DPI screens
+function resize() {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.floor(rect.width * ratio);
+  canvas.height = Math.floor(rect.height * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  W = rect.width; H = rect.height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Game state ---
+let gameOver = false;
+let running = true;
+let score = 0;
+let highScore = 0;
+
+// Simple player object representing the laughing emoji
+const player = {
+  x: 110,
+  y: H - 120,
+  w: 48,
+  h: 48,
+  vy: 0,
+  gravity: 1200, // px/s^2
+  jumpForce: -480, // initial jump velocity px/s
+  grounded: false,
+  rotation: 0
+};
+
+// Obstacles (spikes/blocks)
+const obstacles = [];
+let scrollSpeed = 360; // px/s (increases slowly)
+let spawnTimer = 0;
+let spawnInterval = 1.25; // seconds
+
+// Time tracking
+let lastTime = null;
+
+// Input
+let wantsJump = false;
+
+function resetGame() {
+  gameOver = false;
+  score = 0;
+  scrollSpeed = 360;
+  obstacles.length = 0;
+  player.y = H - 120;
+  player.vy = 0;
+  player.grounded = false;
+  lastTime = null;
+}
+
+// Utility: rectangle collision
+function rectsIntersect(a,b){
+  return !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
+}
+
+// Spawn random obstacle
+function spawnObstacle(){
+  // two types: spike (thin) and block (tall)
+  const type = Math.random() < 0.6 ? 'spike' : 'block';
+  if(type === 'spike'){
+    const w = 28 + Math.random()*10;
+    const h = 36 + Math.random()*20;
+    obstacles.push({x: W + 20, y: H - 68 - (h-36), w, h, type});
+  } else {
+    const w = 36 + Math.random()*18;
+    const h = 48 + Math.random()*40;
+    obstacles.push({x: W + 20, y: H - 68 - (h-48), w, h, type});
+  }
+}
+
+// Update
+function update(dt){
+  if(gameOver) return;
+
+  // Increase difficulty slowly
+  scrollSpeed += 6 * dt; // tiny ramp up
+
+  // player physics (simple)
+  player.vy += player.gravity * dt;
+  player.y += player.vy * dt;
+
+  // ground
+  const groundY = H - 68 - player.h/2; // visual ground offset
+  if(player.y > groundY){
+    player.y = groundY;
+    player.vy = 0;
+    player.grounded = true;
+    player.rotation = 0;
+  } else {
+    player.grounded = false;
+  }
+
+  // jump action
+  if(wantsJump){
+    if(player.grounded){
+      player.vy = player.jumpForce;
+      player.grounded = false;
+      player.rotation = -0.6;
+    }
+    wantsJump = false;
+  }
+
+  // Apply rotation recovery
+  player.rotation += (0 - player.rotation) * Math.min(1, 8*dt);
+
+  // spawn obstacles
+  spawnTimer += dt;
+  if(spawnTimer >= spawnInterval){
+    spawnTimer = 0;
+    // slight randomness in spacing
+    spawnInterval = 0.9 + Math.random()*1.2;
+    spawnObstacle();
+  }
+
+  // move obstacles
+  for(let i = obstacles.length-1; i>=0; i--){
+    const ob = obstacles[i];
+    ob.x -= scrollSpeed * dt;
+    // score when passed
+    if(!ob.passed && ob.x + ob.w < player.x){
+      ob.passed = true;
+      score += 1;
+      if(score % 8 === 0){ scrollSpeed += 30; } // periodic speed jumps
+    }
+    // remove when off-screen
+    if(ob.x + ob.w < -40) obstacles.splice(i,1);
+  }
+
+  // collisions (approximate using player rect)
+  const playerRect = {x: player.x - player.w/2, y: player.y - player.h/2, w: player.w, h: player.h};
+  for(const ob of obstacles){
+    const obRect = {x: ob.x, y: ob.y, w: ob.w, h: ob.h};
+    if(rectsIntersect(playerRect, obRect)){
+      // simple collision: death
+      gameOver = true;
+      highScore = Math.max(highScore, score);
+      // add a little bounce and stop
+      player.vy = -220;
+      break;
+    }
+  }
+}
+
+// Draw helpers
+function drawRoundedRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGround(){
+  const gY = H - 68;
+  // ground strip
+  ctx.fillStyle = '#072b3c';
+  ctx.fillRect(0, gY, W, 68);
+  // subtle grid/lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<20;i++){
+    ctx.beginPath(); ctx.moveTo((i/20)*W, gY); ctx.lineTo((i/20)*W + 12, gY+12); ctx.stroke();
+  }
+}
+
+function drawPlayer(){
+  const cx = player.x;
+  const cy = player.y;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(player.rotation);
+
+  // draw a rounded square body
+  ctx.fillStyle = '#ffd24d';
+  ctx.beginPath();
+  const bw = player.w; const bh = player.h;
+  ctx.roundRect = ctx.roundRect || function(x,y,w,h,r){ drawRoundedRect(x,y,w,h,r); };
+  drawRoundedRect(-bw/2, -bh/2, bw, bh, 10);
+  ctx.fill();
+
+  // draw face (emoji style)
+  ctx.font = `${Math.floor(bw*0.8)}px sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#222';
+  ctx.fillText('😂', 0, -2);
+
+  ctx.restore();
+}
+
+function drawObstacles(){
+  for(const ob of obstacles){
+    ctx.save();
+    // simple spike: triangle or block
+    if(ob.type === 'spike'){
+      ctx.fillStyle = '#e24a4a';
+      ctx.beginPath();
+      ctx.moveTo(ob.x, ob.y + ob.h);
+      ctx.lineTo(ob.x + ob.w/2, ob.y);
+      ctx.lineTo(ob.x + ob.w, ob.y + ob.h);
+      ctx.closePath();
+      ctx.fill();
+      // highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(ob.x+2, ob.y + ob.h - 8, ob.w-4, 6);
+    } else {
+      ctx.fillStyle = '#7bd389';
+      drawRoundedRect(ob.x, ob.y, ob.w, ob.h, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(ob.x + 4, ob.y + 6, ob.w - 8, 8);
+    }
+    ctx.restore();
+  }
+}
+
+function drawHUD(){
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.font = '18px system-ui, Arial';
+  ctx.textAlign = 'left';
+  ctx.fillText('Score: ' + score, 12, 28);
+  ctx.textAlign = 'right';
+  ctx.fillText('Best: ' + highScore, W - 12, 28);
+
+  if(gameOver){
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(W/2 - 170, H/2 - 58, 340, 116);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.strokeRect(W/2 - 170, H/2 - 58, 340, 116);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 22px system-ui, Arial';
+    ctx.fillText('You Crashed!', W/2, H/2 - 6);
+    ctx.font = '15px system-ui, Arial';
+    ctx.fillText('Press R or click Restart to try again', W/2, H/2 + 24);
+  }
+}
+
+// Main render loop
+function render(timestamp){
+  if(!lastTime) lastTime = timestamp;
+  const dt = Math.min((timestamp - lastTime)/1000, 0.05);
+  lastTime = timestamp;
+
+  update(dt);
+
+  // clear
+  ctx.clearRect(0,0,W,H);
+
+  // background grid
+  ctx.fillStyle = '#071722';
+  ctx.fillRect(0,0,W,H);
+
+  // parallax background elements (simple)
+  ctx.save();
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = '#fff';
+  for(let i=0;i<6;i++){
+    const px = ((timestamp*0.02*(i+1))%W);
+    ctx.fillRect(px + 20*i, 50 + 30*i, 120, 8);
+  }
+  ctx.restore();
+
+  drawGround();
+  drawObstacles();
+  drawPlayer();
+  drawHUD();
+
+  if(running) requestAnimationFrame(render);
+}
+
+// Input handlers
+window.addEventListener('keydown', (e)=>{
+  if(e.code === 'Space') { e.preventDefault(); wantsJump = true; }
+  if(e.key === 'r' || e.key === 'R'){ resetGame(); }
+});
+
+canvas.addEventListener('pointerdown', (e)=>{ wantsJump = true; });
+
+document.getElementById('restart').addEventListener('click', ()=>{ resetGame(); });
+
+// start
+resetGame();
+requestAnimationFrame(render);
+
+// Small accessibility: focus canvas for keyboard
+canvas.setAttribute('tabindex','0');
+canvas.style.outline='none';
+canvas.addEventListener('focus', ()=>{});
+canvas.addEventListener('blur', ()=>{});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gravity Falls: Mystery Shack Adventure</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            color: #e8e8e8;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="stars" patternUnits="userSpaceOnUse" width="100" height="100"><circle cx="20" cy="20" r="1" fill="white" opacity="0.3"/><circle cx="80" cy="40" r="0.5" fill="white" opacity="0.2"/><circle cx="40" cy="80" r="1.5" fill="white" opacity="0.4"/><circle cx="90" cy="90" r="0.8" fill="white" opacity="0.3"/></pattern></defs><rect width="100" height="100" fill="url(%23stars)"/></svg>');
+        }
+
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #4a90e2;
+        }
+
+        #inventory {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            border: 2px solid #e74c3c;
+            min-width: 200px;
+        }
+
+        #inventory h3 {
+            color: #e74c3c;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .inventory-item {
+            background: rgba(255, 255, 255, 0.1);
+            margin: 5px 0;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .inventory-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #dialogBox {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 15px;
+            border: 3px solid #4a90e2;
+            max-width: 600px;
+            min-height: 100px;
+            z-index: 200;
+            display: none;
+        }
+
+        #dialogText {
+            font-size: 18px;
+            line-height: 1.5;
+            margin-bottom: 15px;
+        }
+
+        #dialogChoices {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .choice-btn {
+            background: linear-gradient(45deg, #4a90e2, #357abd);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s;
+        }
+
+        .choice-btn:hover {
+            transform: scale(1.05);
+        }
+
+        #sceneTitle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            color: #4a90e2;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            z-index: 50;
+            text-align: center;
+            display: none;
+        }
+
+        #mysteryJournal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #8B4513;
+            padding: 30px;
+            border-radius: 15px;
+            border: 5px solid #654321;
+            max-width: 500px;
+            z-index: 300;
+            display: none;
+        }
+
+        .journal-page {
+            background: #F5DEB3;
+            padding: 20px;
+            border-radius: 10px;
+            color: #654321;
+            font-family: 'Courier New', monospace;
+        }
+
+        .journal-page h2 {
+            color: #8B4513;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        #closeJournal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .glow {
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 5px #4a90e2; }
+            to { box-shadow: 0 0 20px #4a90e2, 0 0 30px #4a90e2; }
+        }
+
+        .pulse {
+            animation: pulse 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        #loadingScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .loading-text {
+            font-size: 24px;
+            color: #4a90e2;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .loading-bar {
+            width: 300px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .loading-progress {
+            height: 100%;
+            background: linear-gradient(90deg, #4a90e2, #e74c3c);
+            width: 0%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div id="loadingScreen">
+        <div class="loading-text">Loading Gravity Falls Adventure...</div>
+        <div class="loading-bar">
+            <div class="loading-progress" id="loadingProgress"></div>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="ui">
+            <div>Location: <span id="currentLocation">Mystery Shack</span></div>
+            <div>Time: <span id="gameTime">Day 1</span></div>
+            <div>Mysteries Solved: <span id="mysteriesSolved">0</span></div>
+        </div>
+
+        <div id="inventory">
+            <h3>🔍 Inventory</h3>
+            <div id="inventoryItems"></div>
+        </div>
+
+        <div id="dialogBox">
+            <div id="dialogText"></div>
+            <div id="dialogChoices"></div>
+        </div>
+
+        <div id="sceneTitle"></div>
+
+        <div id="mysteryJournal">
+            <button id="closeJournal">✕</button>
+            <div class="journal-page">
+                <h2>📖 Mystery Journal #3</h2>
+                <div id="journalContent">
+                    <p><strong>Dear Journal,</strong></p>
+                    <p>Today I discovered something strange in Gravity Falls...</p>
+                    <p>There are secrets hidden everywhere in this town.</p>
+                    <p>I must investigate further!</p>
+                    <p><em>- Dipper</em></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        const gameState = {
+            currentScene: 'mysteryShack',
+            inventory: ['flashlight', 'journal'],
+            mysteriesSolved: 0,
+            gameTime: 1,
+            discoveredSecrets: [],
+            npcRelationships: {},
+            currentDialog: null,
+            journalEntries: []
+        };
+
+        // Scene definitions
+        const scenes = {
+            mysteryShack: {
+                name: 'Mystery Shack',
+                description: 'The iconic tourist trap run by Grunkle Stan. Something feels off today...',
+                objects: [
+                    { x: 100, y: 300, type: 'grunkleStan', name: 'Grunkle Stan', interactive: true },
+                    { x: 300, y: 200, type: 'mysteryBox', name: 'Mystery Box', interactive: true },
+                    { x: 500, y: 400, type: 'cashRegister', name: 'Cash Register', interactive: true },
+                    { x: 700, y: 300, type: 'secretDoor', name: 'Strange Door', interactive: true, hidden: true }
+                ],
+                background: 'linear-gradient(135deg, #8B4513 0%, #A0522D 100%)'
+            },
+            forest: {
+                name: 'Gravity Falls Forest',
+                description: 'A dense forest filled with ancient trees and mysterious sounds.',
+                objects: [
+                    { x: 200, y: 250, type: 'gnome', name: 'Forest Gnome', interactive: true },
+                    { x: 400, y: 350, type: 'cave', name: 'Dark Cave', interactive: true },
+                    { x: 600, y: 200, type: 'strangeTree', name: 'Glowing Tree', interactive: true },
+                    { x: 800, y: 400, type: 'crystal', name: 'Mysterious Crystal', interactive: true }
+                ],
+                background: 'linear-gradient(135deg, #228B22 0%, #006400 100%)'
+            },
+            library: {
+                name: 'Gravity Falls Library',
+                description: 'An old library with dusty books and hidden knowledge.',
+                objects: [
+                    { x: 150, y: 200, type: 'librarian', name: 'Ms. Librarian', interactive: true },
+                    { x: 350, y: 300, type: 'ancientBook', name: 'Ancient Tome', interactive: true },
+                    { x: 550, y: 250, type: 'microfilm', name: 'Microfilm Reader', interactive: true },
+                    { x: 750, y: 350, type: 'secretPassage', name: 'Hidden Passage', interactive: true, hidden: true }
+                ],
+                background: 'linear-gradient(135deg, #8B7355 0%, #654321 100%)'
+            },
+            lake: {
+                name: 'Gravity Falls Lake',
+                description: 'A serene lake with a dark secret beneath its surface.',
+                objects: [
+                    { x: 200, y: 300, type: 'fisherman', name: 'Old Fisherman', interactive: true },
+                    { x: 400, y: 200, type: 'boat', name: 'Rowboat', interactive: true },
+                    { x: 600, y: 400, type: 'underwaterLight', name: 'Underwater Light', interactive: true },
+                    { x: 800, y: 250, type: 'lakeMonster', name: 'Lake Monster', interactive: true, hidden: true }
+                ],
+                background: 'linear-gradient(135deg, #4169E1 0%, #000080 100%)'
+            }
+        };
+
+        // Dialog system
+        const dialogs = {
+            grunkleStan: {
+                initial: {
+                    text: "Well well well, if it isn't my favorite niece/nephew! Welcome to the Mystery Shack, where the mysteries are made up and the money doesn't matter!",
+                    choices: [
+                        { text: "What's new around here?", next: "grunkleStan_news" },
+                        { text: "Can I help with anything?", next: "grunkleStan_help" },
+                        { text: "I need to investigate something.", next: "grunkleStan_investigate" }
+                    ]
+                },
+                grunkleStan_news: {
+                    text: "Oh, you know, same old same old. Though I did hear some weird noises coming from the forest last night. Probably just raccoons... or something.",
+                    choices: [
+                        { text: "Weird noises?", next: "grunkleStan_noises" },
+                        { text: "Thanks for the info.", next: "close" }
+                    ]
+                },
+                grunkleStan_help: {
+                    text: "Actually, I could use some help with inventory. There's a mystery box that needs cataloging. Think you can handle it?",
+                    choices: [
+                        { text: "I'll help!", next: "grunkleStan_box" },
+                        { text: "Maybe later.", next: "close" }
+                    ]
+                },
+                grunkleStan_investigate: {
+                    text: "Investigate? What are you, some kind of detective? *laughs nervously* Well, if you're looking for mysteries, try the library. They've got old newspapers.",
+                    choices: [
+                        { text: "Thanks for the tip!", next: "close" },
+                        { text: "What are you hiding?", next: "grunkleStan_secret" }
+                    ]
+                }
+            },
+            mysteryBox: {
+                initial: {
+                    text: "A mysterious box with strange symbols carved into it. It's locked tight, but you notice it's glowing faintly.",
+                    choices: [
+                        { text: "Examine the symbols", next: "mysteryBox_symbols" },
+                        { text: "Try to open it", next: "mysteryBox_open" },
+                        { text: "Leave it alone", next: "close" }
+                    ]
+                },
+                mysteryBox_symbols: {
+                    text: "The symbols look ancient and vaguely familiar. You think you've seen something like this in the journal...",
+                    choices: [
+                        { text: "Check the journal", next: "mysteryBox_journal" },
+                        { text: "Take a photo", next: "mysteryBox_photo" }
+                    ]
+                }
+            }
+        };
+
+        // Initialize game
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let currentScene = scenes.mysteryShack;
+        let selectedObject = null;
+        let mouseX = 0, mouseY = 0;
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Loading screen
+        function showLoadingScreen() {
+            const progress = document.getElementById('loadingProgress');
+            let width = 0;
+            const interval = setInterval(() => {
+                width += 2;
+                progress.style.width = width + '%';
+                if (width >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('loadingScreen').style.display = 'none';
+                        startGame();
+                    }, 500);
+                }
+            }, 50);
+        }
+
+        // Game functions
+        function startGame() {
+            updateUI();
+            renderScene();
+            showDialog('grunkleStan', 'initial');
+        }
+
+        function updateUI() {
+            document.getElementById('currentLocation').textContent = currentScene.name;
+            document.getElementById('gameTime').textContent = `Day ${gameState.gameTime}`;
+            document.getElementById('mysteriesSolved').textContent = gameState.mysteriesSolved;
+            updateInventory();
+        }
+
+        function updateInventory() {
+            const inventoryDiv = document.getElementById('inventoryItems');
+            inventoryDiv.innerHTML = '';
+            gameState.inventory.forEach(item => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'inventory-item';
+                itemDiv.textContent = getItemName(item);
+                itemDiv.onclick = () => useItem(item);
+                inventoryDiv.appendChild(itemDiv);
+            });
+        }
+
+        function getItemName(item) {
+            const itemNames = {
+                flashlight: '🔦 Flashlight',
+                journal: '📖 Journal',
+                crystal: '💎 Crystal',
+                key: '🗝️ Old Key',
+                photo: '📷 Photo',
+                map: '🗺️ Map'
+            };
+            return itemNames[item] || item;
+        }
+
+        function useItem(item) {
+            if (item === 'journal') {
+                showJournal();
+            } else if (item === 'flashlight') {
+                showDialog('system', 'flashlight_use');
+            }
+        }
+
+        function showJournal() {
+            document.getElementById('mysteryJournal').style.display = 'block';
+        }
+
+        function showDialog(speaker, dialogKey) {
+            const dialogBox = document.getElementById('dialogBox');
+            const dialogText = document.getElementById('dialogText');
+            const dialogChoices = document.getElementById('dialogChoices');
+            
+            const dialog = dialogs[speaker][dialogKey];
+            dialogText.textContent = dialog.text;
+            
+            dialogChoices.innerHTML = '';
+            dialog.choices.forEach(choice => {
+                const button = document.createElement('button');
+                button.className = 'choice-btn';
+                button.textContent = choice.text;
+                button.onclick = () => handleChoice(choice.next);
+                dialogChoices.appendChild(button);
+            });
+            
+            dialogBox.style.display = 'block';
+        }
+
+        function handleChoice(choice) {
+            if (choice === 'close') {
+                document.getElementById('dialogBox').style.display = 'none';
+                return;
+            }
+            
+            // Handle special choices
+            if (choice.includes('_')) {
+                const [speaker, key] = choice.split('_');
+                showDialog(speaker, choice);
+            }
+        }
+
+        function renderScene() {
+            // Clear canvas
+            ctx.fillStyle = currentScene.background;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw scene objects
+            currentScene.objects.forEach(obj => {
+                if (!obj.hidden || gameState.discoveredSecrets.includes(obj.name)) {
+                    drawObject(obj);
+                }
+            });
+            
+            // Draw mouse cursor
+            ctx.fillStyle = '#4a90e2';
+            ctx.beginPath();
+            ctx.arc(mouseX, mouseY, 5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawObject(obj) {
+            const colors = {
+                grunkleStan: '#FF6B6B',
+                mysteryBox: '#FFD93D',
+                cashRegister: '#6BCF7F',
+                secretDoor: '#9B59B6',
+                gnome: '#E67E22',
+                cave: '#34495E',
+                strangeTree: '#27AE60',
+                crystal: '#3498DB',
+                librarian: '#E74C3C',
+                ancientBook: '#8B4513',
+                microfilm: '#95A5A6',
+                secretPassage: '#2C3E50',
+                fisherman: '#16A085',
+                boat: '#8B4513',
+                underwaterLight: '#F1C40F',
+                lakeMonster: '#9B59B6'
+            };
+            
+            ctx.fillStyle = colors[obj.type] || '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(obj.x, obj.y, 20, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Draw object name on hover
+            if (Math.abs(mouseX - obj.x) < 30 && Math.abs(mouseY - obj.y) < 30) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+                ctx.fillRect(obj.x - 50, obj.y - 40, 100, 20);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText(obj.name, obj.x, obj.y - 25);
+            }
+        }
+
+        // Event listeners
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            renderScene();
+        });
+
+        canvas.addEventListener('click', (e) => {
+            const clickedObject = currentScene.objects.find(obj => 
+                Math.abs(e.clientX - obj.x) < 30 && 
+                Math.abs(e.clientY - obj.y) < 30 &&
+                (!obj.hidden || gameState.discoveredSecrets.includes(obj.name))
+            );
+            
+            if (clickedObject && clickedObject.interactive) {
+                if (dialogs[clickedObject.type]) {
+                    showDialog(clickedObject.type, 'initial');
+                } else {
+                    handleObjectInteraction(clickedObject);
+                }
+            }
+        });
+
+        document.getElementById('closeJournal').addEventListener('click', () => {
+            document.getElementById('mysteryJournal').style.display = 'none';
+        });
+
+        function handleObjectInteraction(obj) {
+            // Handle special object interactions
+            if (obj.type === 'secretDoor' && gameState.inventory.includes('key')) {
+                gameState.discoveredSecrets.push('Secret Passage');
+                showDialog('system', 'secret_discovered');
+            } else if (obj.type === 'crystal') {
+                if (!gameState.inventory.includes('crystal')) {
+                    gameState.inventory.push('crystal');
+                    updateInventory();
+                    showDialog('system', 'crystal_found');
+                }
+            }
+        }
+
+        // Add system dialogs
+        dialogs.system = {
+            flashlight_use: {
+                text: "You shine the flashlight around. In the darkness, you notice something glinting...",
+                choices: [{ text: "Investigate", next: "close" }]
+            },
+            secret_discovered: {
+                text: "The key fits perfectly! You've discovered a hidden passage behind the door!",
+                choices: [{ text: "Enter the passage", next: "close" }]
+            },
+            crystal_found: {
+                text: "You found a mysterious crystal! It's pulsing with strange energy.",
+                choices: [{ text: "Add to inventory", next: "close" }]
+            }
+        };
+
+        // Start the game
+        showLoadingScreen();
+    </script>
+</body>
+</html>
+

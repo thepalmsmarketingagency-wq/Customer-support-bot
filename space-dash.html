@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #1a1a2e 0%, #16213e 25%, #0f3460 50%, #000428 100%);
+  position: relative;
+}
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: 
+    radial-gradient(2px 2px at 20px 30px, #eee, transparent),
+    radial-gradient(2px 2px at 40px 70px, rgba(255,255,255,0.8), transparent),
+    radial-gradient(1px 1px at 90px 40px, #fff, transparent),
+    radial-gradient(1px 1px at 130px 80px, rgba(255,255,255,0.6), transparent),
+    radial-gradient(2px 2px at 160px 30px, #ddd, transparent);
+  background-repeat: repeat;
+  background-size: 200px 100px;
+  animation: twinkle 4s ease-in-out infinite;
+  z-index: 1;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
+}
+canvas {
+  display: block;
+  position: relative;
+  z-index: 2;
+}
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player = { x: 50, y: canvas.height/2, size: 40, dy: 0, gravity: 0.6, jump: -12 };
+let obstacles = [];
+let topSpikes = [];
+let stars = [];
+let frame = 0;
+
+// Create animated stars
+for (let i = 0; i < 100; i++) {
+  stars.push({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    size: Math.random() * 2 + 1,
+    speed: Math.random() * 0.5 + 0.1,
+    opacity: Math.random() * 0.8 + 0.2
+  });
+}
+
+function createObstacle() {
+  const height = Math.random() * (canvas.height/2);
+  obstacles.push({ x: canvas.width, y: canvas.height - height, width: 40, height: height });
+}
+
+function createTopSpike() {
+  const height = 40;
+  const gap = Math.random() * canvas.width/2;
+  topSpikes.push({ x: gap, y: 0, width: 40, height: height });
+}
+
+function drawPlayer() {
+  ctx.font = player.size + 'px Arial';
+  ctx.fillText('😂', player.x, player.y);
+
+  // Draw fire animation under emoji
+  const gradient = ctx.createLinearGradient(player.x, player.y, player.x, player.y + 20);
+  gradient.addColorStop(0, 'orange');
+  gradient.addColorStop(1, 'red');
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.moveTo(player.x + player.size/2 - 5, player.y + 5);
+  ctx.lineTo(player.x + player.size/2, player.y + 25 + Math.random()*10);
+  ctx.lineTo(player.x + player.size/2 + 5, player.y + 5);
+  ctx.fill();
+}
+
+function drawObstacles() {
+  ctx.fillStyle = 'lime';
+  obstacles.forEach(o => ctx.fillRect(o.x, o.y, o.width, o.height));
+}
+
+function drawTopSpikes() {
+  ctx.fillStyle = 'crimson';
+  topSpikes.forEach(s => ctx.fillRect(s.x, s.y, s.width, s.height));
+}
+
+function drawStars() {
+  stars.forEach(star => {
+    ctx.save();
+    ctx.globalAlpha = star.opacity;
+    ctx.fillStyle = `hsl(${Math.random() * 60 + 200}, 100%, 80%)`;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Add twinkling effect
+    if (Math.random() < 0.1) {
+      ctx.globalAlpha = star.opacity * 0.5;
+      ctx.beginPath();
+      ctx.arc(star.x, star.y, star.size * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    
+    // Move stars slowly
+    star.x -= star.speed;
+    if (star.x < -10) {
+      star.x = canvas.width + 10;
+      star.y = Math.random() * canvas.height;
+    }
+  });
+}
+
+function drawNebula() {
+  // Create colorful nebula clouds
+  const gradient1 = ctx.createRadialGradient(canvas.width * 0.3, canvas.height * 0.2, 0, canvas.width * 0.3, canvas.height * 0.2, 200);
+  gradient1.addColorStop(0, 'rgba(255, 100, 255, 0.1)');
+  gradient1.addColorStop(1, 'transparent');
+  ctx.fillStyle = gradient1;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  
+  const gradient2 = ctx.createRadialGradient(canvas.width * 0.7, canvas.height * 0.8, 0, canvas.width * 0.7, canvas.height * 0.8, 150);
+  gradient2.addColorStop(0, 'rgba(100, 100, 255, 0.1)');
+  gradient2.addColorStop(1, 'transparent');
+  ctx.fillStyle = gradient2;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function update() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Draw galaxy background effects
+  drawNebula();
+  drawStars();
+  
+  // Draw game elements
+  drawPlayer();
+  drawObstacles();
+  drawTopSpikes();
+
+  player.y += player.dy;
+  player.dy += player.gravity;
+
+  if (player.y + player.size > canvas.height) player.y = canvas.height - player.size;
+  if (player.y < 0) player.y = 0;
+
+  obstacles.forEach(o => { o.x -= 8; });
+  topSpikes.forEach(s => { s.x -= 8; });
+
+  obstacles = obstacles.filter(o => o.x + o.width > 0);
+  topSpikes = topSpikes.filter(s => s.x + s.width > 0);
+
+  frame++;
+  if (frame % 50 === 0) createObstacle();
+  if (frame % 100 === 0) createTopSpike();
+
+  requestAnimationFrame(update);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space') player.dy = player.jump;
+});
+
+canvas.addEventListener('click', () => {
+  player.dy = player.jump;
+});
+
+update();
+</script>
+</body>
+</html>
